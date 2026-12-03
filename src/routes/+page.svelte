@@ -16,6 +16,7 @@
     formatSize,
     formatTime,
     formatDuration,
+    isWebSocketUpgrade,
   } from "$lib/utils";
   import { ExternalLink } from "lucide-svelte";
   import ProxyContextMenu from "$lib/components/ProxyContextMenu.svelte";
@@ -582,6 +583,12 @@
                           title="Scripted">JS</span
                         >
                       {/if}
+                      {#if isWebSocketUpgrade(req.headers)}
+                        <span
+                          class="px-1 py-0 rounded-[3px] bg-purple-100 dark:bg-purple-500/20 text-purple-700 dark:text-purple-400 text-[9px] font-black leading-none border border-purple-200 dark:border-purple-500/30 shadow-sm"
+                          title="WebSocket connection">WS</span
+                        >
+                      {/if}
                     </div>
                     <div
                       class="w-56 shrink-0 truncate text-slate-500 dark:text-slate-400"
@@ -647,6 +654,7 @@
                 req={selectedReq}
                 res={selectedRes || null}
                 logs={proxy.scriptLogs}
+                wsFrames={proxy.wsFrames.get(selectedReq.id) ?? []}
               />
             {/if}
           {:else}

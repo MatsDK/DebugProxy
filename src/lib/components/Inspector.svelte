@@ -11,6 +11,7 @@
   import * as babel from "prettier/plugins/babel";
   import * as estree from "prettier/plugins/estree";
   import { toast } from "$lib/toast.svelte";
+  import { isWebSocketUpgrade as isWsUpgradeHeaders } from "$lib/utils";
 
   let {
     req,
@@ -34,11 +35,7 @@
 
   let res = $derived(resProp || (req.is_response ? req : null));
   let isResponseOnly = $derived(req.is_response && (!resProp || resProp === req));
-  let isWebSocketUpgrade = $derived(
-    req.headers.some(
-      ([k, v]) => k.toLowerCase() === "upgrade" && v.toLowerCase() === "websocket",
-    ),
-  );
+  let isWebSocketUpgrade = $derived(isWsUpgradeHeaders((req as any).rawHeaders ?? req.headers));
 
   function formatWsFrameBody(frame: WsFrameEvent): string {
     if (frame.opcode === "close") return "Connection closed";
@@ -964,64 +961,119 @@ async function formatEditableResBody() {
         minSize={15}
         class="flex flex-col bg-slate-50/50 dark:bg-black/20 overflow-hidden"
       >
-        <div
-          class="h-8 bg-slate-100/50 dark:bg-[#1c2128] border-b border-slate-200 dark:border-[#30363d] flex items-center px-2 shrink-0"
-        >
-          <span
-            class="text-[10px] font-black text-indigo-600 dark:text-indigo-400 uppercase tracking-widest"
-            >Script Logs</span
+        {#if isWebSocketUpgrade}
+          {@render wsFramesPanel("text-[10px]")}
+        {:else}
+          <div
+            class="h-8 bg-slate-100/50 dark:bg-[#1c2128] border-b border-slate-200 dark:border-[#30363d] flex items-center px-2 shrink-0"
           >
-          {#if scriptLogs.length > 0}
             <span
-              class="ml-2 px-1.5 py-0.5 rounded bg-indigo-100 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-400 text-[9px] font-bold"
-              >{scriptLogs.length}</span
+              class="text-[10px] font-black text-indigo-600 dark:text-indigo-400 uppercase tracking-widest"
+              >Script Logs</span
             >
-          {/if}
-        </div>
-        <div class="flex-1 overflow-y-auto p-2 space-y-1.5">
-          {#if scriptLogs.length === 0}
-            <div class="text-slate-400 italic text-[10px] py-10 text-center">
-              No script output.
-            </div>
-          {:else}
-            {#each scriptLogs as log}
-              <div
-                class="flex flex-col border-b border-black/5 dark:border-white/5 pb-1 last:border-0 border-slate-100 dark:border-white/5"
+            {#if scriptLogs.length > 0}
+              <span
+                class="ml-2 px-1.5 py-0.5 rounded bg-indigo-100 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-400 text-[9px] font-bold"
+                >{scriptLogs.length}</span
               >
-                <div class="flex gap-2 items-baseline">
-                  <span class="text-slate-400 shrink-0 text-[10px] font-mono"
-                    >{new Date(log.timestamp)
-                      .toLocaleTimeString()
-                      ?.split(" ")[0]}</span
-                  >
-                  <span
-                    class="font-bold {log.level === 'error'
-                      ? 'text-red-500'
-                      : 'text-indigo-500'} uppercase text-[10px]"
-                  >
-                    {log.level}
-                  </span>
-                  {#if typeof log.message === "string"}
-                    <span
-                      class="text-xs font-mono text-slate-700 dark:text-slate-300 break-all leading-tight"
-                      >{log.message}</span
+            {/if}
+          </div>
+          <div class="flex-1 overflow-y-auto p-2 space-y-1.5">
+            {#if scriptLogs.length === 0}
+              <div class="text-slate-400 italic text-[10px] py-10 text-center">
+                No script output.
+              </div>
+            {:else}
+              {#each scriptLogs as log}
+                <div
+                  class="flex flex-col border-b border-black/5 dark:border-white/5 pb-1 last:border-0 border-slate-100 dark:border-white/5"
+                >
+                  <div class="flex gap-2 items-baseline">
+                    <span class="text-slate-400 shrink-0 text-[10px] font-mono"
+                      >{new Date(log.timestamp)
+                        .toLocaleTimeString()
+                        ?.split(" ")[0]}</span
                     >
+                    <span
+                      class="font-bold {log.level === 'error'
+                        ? 'text-red-500'
+                        : 'text-indigo-500'} uppercase text-[10px]"
+                    >
+                      {log.level}
+                    </span>
+                    {#if typeof log.message === "string"}
+                      <span
+                        class="text-xs font-mono text-slate-700 dark:text-slate-300 break-all leading-tight"
+                        >{log.message}</span
+                      >
+                    {/if}
+                  </div>
+                  {#if typeof log.message === "object"}
+                    <div
+                      class="mt-1 border border-black/5 dark:border-white/10 rounded overflow-hidden"
+                    >
+                      <JsonViewer data={log.message} />
+                    </div>
                   {/if}
                 </div>
-                {#if typeof log.message === "object"}
-                  <div
-                    class="mt-1 border border-black/5 dark:border-white/10 rounded overflow-hidden"
-                  >
-                    <JsonViewer data={log.message} />
-                  </div>
-                {/if}
-              </div>
-            {/each}
-          {/if}
-        </div>
+              {/each}
+            {/if}
+          </div>
+        {/if}
       </Pane>
     {/if}
   </PaneGroup>
+
+  {#snippet wsFramesPanel(headingClass: string)}
+    <div
+      class="h-8 bg-slate-100/50 dark:bg-[#1c2128] border-b border-slate-200 dark:border-[#30363d] flex items-center px-2 shrink-0"
+    >
+      <span
+        class="{headingClass} font-black text-indigo-600 dark:text-indigo-400 uppercase tracking-widest"
+        >WebSocket Frames</span
+      >
+      {#if wsFrames.length > 0}
+        <span
+          class="ml-2 px-1.5 py-0.5 rounded bg-indigo-100 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-400 text-[9px] font-bold"
+          >{wsFrames.length}</span
+        >
+      {/if}
+    </div>
+    <div class="flex-1 overflow-y-auto p-2 space-y-1.5">
+      {#if wsFrames.length === 0}
+        <div class="text-slate-400 italic text-[10px] py-10 text-center">
+          No frames captured yet.
+        </div>
+      {:else}
+        {#each wsFrames as frame}
+          <div
+            class="flex flex-col border-b border-black/5 dark:border-white/5 pb-1 last:border-0 border-slate-100 dark:border-white/5"
+          >
+            <div class="flex gap-2 items-baseline">
+              <span class="text-slate-400 shrink-0 text-[10px] font-mono"
+                >{new Date(Number(frame.timestamp))
+                  .toLocaleTimeString()
+                  ?.split(" ")[0]}</span
+              >
+              <span
+                class="{frame.direction === 'outgoing'
+                  ? 'text-blue-500'
+                  : 'text-emerald-500'} shrink-0 text-[10px] font-bold"
+                >{frame.direction === "outgoing" ? "↑ OUT" : "↓ IN"}</span
+              >
+              <span class="text-slate-400 uppercase text-[9px] font-bold"
+                >{frame.opcode}</span
+              >
+            </div>
+            <span
+              class="text-xs font-mono text-slate-700 dark:text-slate-300 break-all leading-tight"
+              >{formatWsFrameBody(frame)}</span
+            >
+          </div>
+        {/each}
+      {/if}
+    </div>
+  {/snippet}
 
   {#if editable && (onAbort || onExecute)}
     <div class="h-12 border-t border-slate-200 dark:border-[#30363d] bg-slate-50 dark:bg-[#161b22] shrink-0 flex items-center justify-center px-4 gap-4">

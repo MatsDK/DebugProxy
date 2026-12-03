@@ -154,9 +154,21 @@ export class ScriptsState {
       const { message, line } = diagnostics[0];
       throw new Error(line ? `${message} (line ${line})` : message);
     }
-    return ts.transpileModule(code, {
+
+    const { outputText, diagnostics: transpileDiagnostics } = ts.transpileModule(code, {
       compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
-    }).outputText;
+      reportDiagnostics: true,
+    });
+    const syntaxError = transpileDiagnostics?.find((d) => d.category === ts.DiagnosticCategory.Error);
+    if (syntaxError) {
+      const message = ts.flattenDiagnosticMessageText(syntaxError.messageText, "\n");
+      const line = syntaxError.file && syntaxError.start !== undefined
+        ? syntaxError.file.getLineAndCharacterOfPosition(syntaxError.start).line + 1
+        : undefined;
+      throw new Error(line ? `${message} (line ${line})` : message);
+    }
+
+    return outputText;
   }
 
   private async compileAll() {

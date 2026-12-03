@@ -7,6 +7,12 @@ export function statusColor(status: number | null): string {
   return "text-red-500";
 }
 
+export function isWebSocketUpgrade(headers: [string, string][]): boolean {
+  return headers.some(
+    ([k, v]) => k.toLowerCase() === "upgrade" && v.toLowerCase() === "websocket",
+  );
+}
+
 export function methodColor(m: string): string {
   return (
     ({

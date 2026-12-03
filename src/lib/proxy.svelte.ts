@@ -2,10 +2,11 @@ import { SvelteMap } from "svelte/reactivity";
 import { taurpc } from "./rpc";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import type { ProxyEvent, ScriptLog } from "$lib/types";
-import type { HistoryEntry } from "$lib/bindings";
+import type { HistoryEntry, WsFrameEvent } from "$lib/bindings";
 import { ScriptsState } from "./scripts.svelte";
 
 const MAX_LOGS = 2000;
+const MAX_WS_FRAMES_PER_CONNECTION = 500;
 
 export class ProxyState {
   ip = $state("Detecting...");
@@ -24,6 +25,9 @@ export class ProxyState {
 
   reqTime = new SvelteMap<string, number>();
   resTime = new SvelteMap<string, number>();
+
+  /** WebSocket frames captured per connection, keyed by the upgrade request's id. */
+  wsFrames = new SvelteMap<string, WsFrameEvent[]>();
 
   scripts: ScriptsState;
   scriptLogs = $state<ScriptLog[]>([]);
@@ -230,6 +234,7 @@ export class ProxyState {
     this.resMap.clear();
     this.reqTime.clear();
     this.resTime.clear();
+    this.wsFrames.clear();
   }
 
   /** Merges HAR-imported request/response pairs into the traffic list, oldest first. */
@@ -265,6 +270,14 @@ export class ProxyState {
     // Cache window label for isMain check
     const win = getCurrentWindow();
     const isMain = win.label === "main";
+
+    await taurpc.events.ws_frame.on(async (event: WsFrameEvent) => {
+      const id = String(event.connection_id);
+      const frames = this.wsFrames.get(id) ?? [];
+      const next = [...frames, event];
+      if (next.length > MAX_WS_FRAMES_PER_CONNECTION) next.shift();
+      this.wsFrames.set(id, next);
+    });
 
     await taurpc.events.proxy_event.on(async (event: ProxyEvent) => {
       const id = String(event.id);

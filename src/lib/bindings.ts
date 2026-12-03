@@ -16,7 +16,21 @@ export type ScriptConfig = { id: string; name: string; pattern: string; descript
 
 export type ScriptResult = { headers: ([string, string])[] | null; uri: string | null; status: number | null; body: number[] | null; dropped: boolean }
 
-const ARGS_MAP = { '':'{"broadcast_theme":["is_dark"],"emit_breakpoint_hit":["id","bp_type","event"],"export_ca_cert":[],"export_har":[],"export_settings":["settings"],"get_ca_cert":[],"get_event_by_id":["id"],"get_local_ip":[],"get_settings":[],"import_har":[],"import_settings":[],"is_blocked":[],"is_ssl_intercept_enabled":[],"open_detached_window":["label","title","url"],"reset_settings":[],"save_settings":["settings"],"start_proxy":["port"],"stop_proxy":[],"submit_breakpoint_resolution":["id","modified_event"],"toggle_blocked":["enabled"],"toggle_ssl_intercept":["enabled"],"trigger_breakpoint_sync":[]}', 'events':'{"breakpoint_hit":["id","bp_type","event"],"breakpoint_resolved_signal":["id","modified_event"],"proxy_event":["event"],"sync_requested":[],"theme_changed":["is_dark"],"window_closed":["label"]}', 'scripts':'{"set_script_patterns":["patterns"],"submit_script_result":["script_id","result"],"toggle_scripting":["enabled"]}' }
+export type WsFrameEvent = { 
+/**
+ * The `id` of the ProxyEvent for the upgrade request this frame belongs to.
+ */
+connection_id: string; timestamp: string; 
+/**
+ * "outgoing" (client -> server) or "incoming" (server -> client)
+ */
+direction: string; 
+/**
+ * "text" | "binary" | "ping" | "pong" | "close"
+ */
+opcode: string; body: number[] }
+
+const ARGS_MAP = { '':'{"broadcast_theme":["is_dark"],"emit_breakpoint_hit":["id","bp_type","event"],"export_ca_cert":[],"export_har":[],"export_settings":["settings"],"get_ca_cert":[],"get_event_by_id":["id"],"get_local_ip":[],"get_settings":[],"import_har":[],"import_settings":[],"is_blocked":[],"is_ssl_intercept_enabled":[],"open_detached_window":["label","title","url"],"reset_settings":[],"save_settings":["settings"],"start_proxy":["port"],"stop_proxy":[],"submit_breakpoint_resolution":["id","modified_event"],"toggle_blocked":["enabled"],"toggle_ssl_intercept":["enabled"],"trigger_breakpoint_sync":[]}', 'events':'{"breakpoint_hit":["id","bp_type","event"],"breakpoint_resolved_signal":["id","modified_event"],"proxy_event":["event"],"sync_requested":[],"theme_changed":["is_dark"],"window_closed":["label"],"ws_frame":["event"]}', 'scripts':'{"set_script_patterns":["patterns"],"submit_script_result":["script_id","result"],"toggle_scripting":["enabled"]}' }
 export type Router = { "": {broadcast_theme: (isDark: boolean) => Promise<null>, 
 emit_breakpoint_hit: (id: string, bpType: string, event: ProxyEvent) => Promise<null>, 
 export_ca_cert: () => Promise<null>, 
@@ -44,7 +58,8 @@ breakpoint_resolved_signal: (id: string, modifiedEvent: ProxyEvent | null) => Pr
 proxy_event: (event: ProxyEvent) => Promise<void>, 
 sync_requested: () => Promise<void>, 
 theme_changed: (isDark: boolean) => Promise<void>, 
-window_closed: (label: string) => Promise<void>},
+window_closed: (label: string) => Promise<void>, 
+ws_frame: (event: WsFrameEvent) => Promise<void>},
 "scripts": {set_script_patterns: (patterns: string[]) => Promise<null>, 
 submit_script_result: (scriptId: string, result: ScriptResult) => Promise<null>, 
 toggle_scripting: (enabled: boolean) => Promise<null>} };

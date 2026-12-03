@@ -4,11 +4,13 @@
   import { page } from "$app/state";
   import Inspector from "$lib/components/Inspector.svelte";
   import type { ProxyEvent } from "$lib/types";
+  import type { WsFrameEvent } from "$lib/bindings";
 
   let id = $derived(page.url.searchParams.get("id"));
   let req = $state<ProxyEvent | null>(null);
   let res = $state<ProxyEvent | null>(null);
   let error = $state("");
+  let wsFrames = $state<WsFrameEvent[]>([]);
 
   async function loadEvent() {
     if (!id) return;
@@ -34,14 +36,20 @@
     loadEvent();
 
     let unlisten: (() => void) | undefined;
+    let unlistenFrames: (() => void) | undefined;
     (async () => {
       unlisten = await taurpc.events.theme_changed.on((dark) => {
         document.documentElement.classList.toggle("dark", dark);
+      });
+      unlistenFrames = await taurpc.events.ws_frame.on((event) => {
+        if (!req || String(event.connection_id) !== String(req.id)) return;
+        wsFrames = [...wsFrames, event];
       });
     })();
 
     return () => {
       if (unlisten) unlisten();
+      if (unlistenFrames) unlistenFrames();
     };
   });
 </script>
@@ -79,7 +87,7 @@
         </div>
       </div>
     {:else}
-      <Inspector {req} {res} logs={[]} />
+      <Inspector {req} {res} logs={[]} {wsFrames} />
     {/if}
   </div>
 </div>
